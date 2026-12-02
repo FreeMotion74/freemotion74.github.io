@@ -139,7 +139,163 @@
 }
 
 .time {
-color: var(--purple-light);
+    color: var(--purple-light);
     font-size: var(--text15);
     text-align: center;
+}
+
+/* Гости не видят кнопки редактирования */
+body:not(.admin) .edit-champ,
+body:not(.admin) .del-champ {
+    display: none;
+}
+
+
+
+
+
+
+
+
+
+
+#auth-modal {
+    position: fixed;
+    inset: 0;
+    background: #9526c030;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.auth-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--white);
+    padding: 30px 50px 0 50px;
+    border-radius: var(--radius-big);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--glass);
+    gap: 30px;
+}
+
+.auth-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--purple-light);
+    font-weight: 700;
+    font-size: var(--text26);
+}
+
+.auth-box input {
+    padding: 10px;
+    border: 1px solid var(--purple-light);
+    border-radius: var(--radius-small);
+    font-size: var(--text18);
+    color: var(--purple-light);
+    text-align: center;
+    background: var(--light);
+    width: 100%;
+}
+
+.box-input {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.box-input input:focus {
+    outline: 1px solid var(--purple-light);
+}
+
+.auth-error {
+    color: var(--purple-light);
+    font-size: var(--text15);
+    padding: 0 10px 10px;
+}
+
+.auth-buttons {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+}
+
+.auth-buttons .button {
+    background: var(--light);
+    border: 1px solid var(--glass);
+    color: var(--purple-light);
+    padding: 10px 30px;
+    border-radius: var(--radius-small);
+    font-size: var(--text18);
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .auth-buttons .button:hover {
+        background: var(--purple-light);
+        color: var(--light);
+    }
+}
+
+
+/* Когда НЕ вошли (нет класса .admin у body) — обычный курсор */
+body:not(.admin) .brand img {
+    cursor: default;
+}
+
+/* Когда ВОШЛИ (есть класс .admin) — курсор-рука, видно, что можно нажать */
+body.admin .brand img {
+    cursor: pointer;
+}
+
+
+
+
+
+
+
+
+
+/* --- Адаптив для страницы чемпионатов (в стиле твоего мобила) --- */
+@media (max-width: 768px) {
+    main {
+        padding: 10px;
+        gap: 10px;
+        flex-direction: column-reverse;
+    }
+
+    .card {
+        padding: 10px;
+        border-radius: 3vh;
+        min-width: auto;
+        width: 100%;
+    }
+
+    .table-header {
+        display: none;
+    }
+    
+    /* Строка таблицы → карточка */
+    .table-item {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 16px 0;
+        height: auto;
+        border-bottom: 1px solid var(--purple-light);
+    }
+
+    /* Кнопки действий внизу карточки */
+    .table-item>div:last-of-type {
+        justify-content: flex-end;
+    }
+
 }

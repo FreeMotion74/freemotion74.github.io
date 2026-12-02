@@ -24,6 +24,104 @@ const firebaseConfig = {
 
 const db = getDatabase(initializeApp(firebaseConfig));
 
+// ---- Защита редактирования ----
+const ADMIN_LOGIN = "Камиль";
+const ADMIN_PASSWORD = "1234"; // замените на свой
+
+function isAdmin() {
+    return sessionStorage.getItem("fm_admin") === "1";
+}
+
+if (isAdmin()) {
+    document.body.classList.add("admin");
+}
+
+const addBtn = document.querySelector(".add-champ");
+
+if (!isAdmin()) {
+    addBtn.textContent = "Войти";
+}
+
+
+// Клик по логотипу = выход (с подтверждением)
+document.querySelector(".brand img").addEventListener("click", async () => {
+    if (!document.body.classList.contains("admin")) return;
+
+    if (await Modal(
+        "Выйти из редактирования?",
+        "Вы действительно хотите выйти из режима редактирования?",
+        "Да",
+        "Нет"
+    )) {
+        sessionStorage.removeItem("fm_admin");
+        document.body.classList.remove("admin");
+        addBtn.textContent = "Войти";
+
+    }
+});
+
+function sortChampionshipsByDate(items) {
+    // items — это массив объектов вида { id: "...", name: "...", date: "YYYY-MM-DD", ... }
+    return items.sort((a, b) => {
+        const dateA = new Date(a.date || "0000-01-01");
+        const dateB = new Date(b.date || "0000-01-01");
+
+        // Сортируем по возрастанию: сначала ближайшие даты (меньшие значения)
+        return dateA - dateB;
+    });
+}
+
+
+function showLoginModal() {
+    return new Promise((resolve) => {
+        const overlay = document.createElement("div");
+        overlay.id = "auth-modal";
+        overlay.innerHTML = `
+            <div class="auth-box">
+                <p class="auth-title">Вход для редактирования</p>
+                <div class="box-input">
+                    <input type="text" class="auth-login" placeholder="Логин" autocomplete="off">
+                    <input type="password" class="auth-password" placeholder="Пароль" autocomplete="off">
+                </div>
+                <div class="auth-buttons">
+                    <button class="button auth-ok">Войти</button>
+                    <button class="button auth-cancel">Отмена</button>
+                </div>
+                <p class="auth-error"></p>
+            </div>
+        `;
+        document.body.append(overlay);
+
+        const loginInput = overlay.querySelector(".auth-login");
+        const passInput = overlay.querySelector(".auth-password");
+        const errorEl = overlay.querySelector(".auth-error");
+
+        const tryLogin = () => {
+            if (loginInput.value.trim() === ADMIN_LOGIN && passInput.value === ADMIN_PASSWORD) {
+                sessionStorage.setItem("fm_admin", "1");
+                document.body.classList.add("admin");
+                addBtn.textContent = "Добавить чемпионат";
+                overlay.remove();
+                resolve(true);
+            } else {
+                errorEl.textContent = "Неверный логин или пароль";
+                passInput.value = "";
+                passInput.focus();
+            }
+        };
+
+        const close = () => { overlay.remove(); resolve(false); };
+
+        overlay.querySelector(".auth-ok").addEventListener("click", tryLogin);
+        overlay.querySelector(".auth-cancel").addEventListener("click", close);
+        overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+        loginInput.addEventListener("keydown", (e) => { if (e.key === "Enter") passInput.focus(); });
+        passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin(); });
+
+        loginInput.focus();
+    });
+}
+
 // Создание и отрисовка строки
 function fillRow(row, data) {
     row.dataset.id = data.id || "";
@@ -81,6 +179,7 @@ function applyDateClass(cell, dateString) {
 
 function createItem(data) {
     const addChamp = document.querySelector(".add-champ");
+    if (!addChamp) return;
 
     const tableItem = document.createElement("div");
     tableItem.className = "table-item";
@@ -92,36 +191,60 @@ function createItem(data) {
         <div class="link"></div>
         <div>
             <button class="button edit-champ">
-                <img src="/assets/icons/abonements/edit.png">
+                <img src="/assets/icons/abonements/edit.png" alt="Редактировать">
             </button>
             <button class="button del-champ">
-                <img src="/assets/icons/abonements/del.png">
+                <img src="/assets/icons/abonements/del.png" alt="Удалить">
             </button>
         </div>
     `;
 
     fillRow(tableItem, data);
-    addChamp.before(tableItem);
+
+    // Вставляем строку ПЕРЕД кнопкой .add-champ
+    addChamp.parentNode.insertBefore(tableItem, addChamp);
 
     return tableItem;
 }
 
-// Загрузка при старте
+// --- Загрузка при старте и перерисовка ---
 async function loadChampionships() {
     const snapshot = await get(ref(db));
+    const addChamp = document.querySelector(".add-champ");
+
+    if (!addChamp) {
+        console.error(".add-champ не найден — проверьте HTML");
+        return;
+    }
+
+    const container = addChamp.parentNode; // Это .card-table
+
+    // ВАЖНО: удаляем все старые строки .table-item
+    container.querySelectorAll(".table-item").forEach(el => el.remove());
 
     if (snapshot.exists()) {
+        const items = [];
         snapshot.forEach((item) => {
-            createItem({ id: item.key, ...item.val() });
+            items.push({ id: item.key, ...item.val() });
+        });
+
+        // Сортируем: от ближайшей даты к более далёкой (по возрастанию)
+        const sorted = sortChampionshipsByDate(items);
+
+        sorted.forEach((data) => {
+            createItem(data);
         });
     }
 
-    // Загрузчик
     const loader = document.getElementById("loader");
-    setTimeout(() => {
-        loader.style.display = "none";
-    }, 2000);
+    if (loader) {
+        setTimeout(() => {
+            loader.style.display = "none";
+        }, 1000); // Можно оставить 2000, если данные грузятся долго
+    }
 }
+
+
 
 loadChampionships();
 
@@ -129,18 +252,35 @@ loadChampionships();
 document.addEventListener("click", async (e) => {
     if (e.target.closest("#modal")) return;
 
+    // Редактирование доступно только после входа
+    if (e.target.closest(".add-champ, .edit-champ, .del-champ") && !isAdmin()) {
+        await showLoginModal();
+        return; // после входа ждём нового клика
+    }
+
+
+
     // --- Добавление ---
     if (e.target.closest(".add-champ")) {
+        if (!isAdmin()) {
+            const ok = await showLoginModal();
+            if (!ok) return;
+            addBtn.textContent = "Добавить чемпионат";
+            return;
+        }
+
         const data = await ModalChamp();
         if (!data) return;
 
         const newRef = push(ref(db));
         await set(newRef, data);
 
-        createItem({ ...data, id: newRef.key });
+        // Вместо createItem(...) — просто перезагружаем список
+        loadChampionships();
         saveTime();
         return;
     }
+
 
     // --- Редактирование ---
     const editBtn = e.target.closest(".edit-champ");
@@ -160,7 +300,9 @@ document.addEventListener("click", async (e) => {
         if (!result) return;
 
         await set(child(ref(db), row.dataset.id), result);
-        fillRow(row, { ...result, id: row.dataset.id });
+
+        // Перерисовываем весь список, чтобы строка встала на своё место по дате
+        loadChampionships();
         saveTime();
         return;
     }
@@ -180,7 +322,9 @@ document.addEventListener("click", async (e) => {
             "Нет"
         )) {
             await remove(child(ref(db), row.dataset.id));
-            row.remove();
+
+            // Снова перерисовываем список
+            loadChampionships();
             saveTime();
         }
     }
