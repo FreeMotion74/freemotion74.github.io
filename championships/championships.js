@@ -29,7 +29,7 @@ const ADMIN_LOGIN = "Камиль";
 const ADMIN_PASSWORD = "1234"; // замените на свой
 
 function isAdmin() {
-    return sessionStorage.getItem("fm_admin") === "1";
+    return localStorage.getItem("fm_admin") === "1";
 }
 
 if (isAdmin()) {
@@ -53,11 +53,11 @@ document.querySelector(".brand img").addEventListener("click", async () => {
         "Да",
         "Нет"
     )) {
-        sessionStorage.removeItem("fm_admin");
+        localStorage.removeItem("fm_admin");          // было sessionStorage
         document.body.classList.remove("admin");
         addBtn.textContent = "Войти";
-
     }
+
 });
 
 function sortChampionshipsByDate(items) {
@@ -98,7 +98,7 @@ function showLoginModal() {
 
         const tryLogin = () => {
             if (loginInput.value.trim() === ADMIN_LOGIN && passInput.value === ADMIN_PASSWORD) {
-                sessionStorage.setItem("fm_admin", "1");
+                localStorage.setItem("fm_admin", "1");    // было sessionStorage
                 document.body.classList.add("admin");
                 addBtn.textContent = "Добавить чемпионат";
                 overlay.remove();
@@ -109,6 +109,7 @@ function showLoginModal() {
                 passInput.focus();
             }
         };
+
 
         const close = () => { overlay.remove(); resolve(false); };
 
